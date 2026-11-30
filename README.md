@@ -2,20 +2,29 @@
 
 Aplicación Android (Kotlin · Jetpack Compose · Material 3 · MVVM · Room · Retrofit) para el caso de **Cappucare**, organización dedicada a la venta de productos e insumos médicos. Permite controlar existencias, disponibilidad y movimientos (recepción, salidas y ventas), consultar el stock de cualquier producto y anticipar la reposición cuando un producto queda bajo su nivel mínimo.
 
-**Asignatura:** DSY1105 – Desarrollo de Aplicaciones Móviles · **Versión:** 3.1 (`versionCode` 4) · **Datos:** íntegramente ficticios (RNF-04), sin conexión a sistemas reales (RNF-05).
+**Asignatura:** DSY1105 – Desarrollo de Aplicaciones Móviles · Sección 001V (San Bernardo) · Evaluación Parcial 3 · **Datos:** íntegramente ficticios (RNF-04), sin conexión a sistemas reales (RNF-05).
 
-Este proyecto tiene dos modos de ejecución. **La bandera `USAR_API` de `gradle.properties` solo define el modo con el que parte la app**; después se cambia en ejecución desde **Login > Servidor** (ver "Modo local y modo servidor"):
+**Integrantes:** Nicolás Ignacio Fuentes Fuentes · Manuel Sepúlveda
 
-| Modo | `USAR_API` (modo inicial) | Qué hace |
-|---|---|---|
-| **Local** (por defecto) | `false` | Funciona completo **sin servidor**, solo con Room: RF-00 a RF-10, reglas de negocio, cámara QR, notificación y exportación a CSV. Es la línea base funcional del caso. |
-| **API** | `true` | La app usa el servidor (`backend/`, entregado aparte) como **fuente de verdad** y Room como copia local. Esa parte la completas tú resolviendo los `TODO(E3-n)` (ver "Experiencia 3: integración con la API"). |
+## Funcionalidades
 
-Mientras no resuelvas los `TODO`, **deja `USAR_API=false`**: con `true` (o activando el modo servidor en la app) la app se detiene en el primer `TODO(...)` que encuentre.
+- Inicio de sesión con dos perfiles (Personal encargado y Usuario autorizado) y permisos por perfil.
+- Catálogo de productos: crear, consultar, editar, cambiar estado y **eliminar** (solo productos sin movimientos), con búsqueda, filtro por categoría y lectura de códigos QR con la cámara.
+- Ingresos y salidas (incluidas las ventas) con responsable, fecha y actualización automática del stock en una sola transacción.
+- Alertas de reposición de los productos bajo su nivel mínimo, con notificación local.
+- Historial por producto o general, con saldo, resumen, filtro y exportación a CSV.
+- **API externa (Retrofit):** indicadores económicos del día (dólar, euro, UF y UTM) desde mindicador.cl en el Panel, como apoyo para cotizar compras.
 
-Material del caso: `docs/qr/` contiene los códigos QR de prueba de los 8 productos de ejemplo (solo fines académicos).
+## Persistencia: base de datos local
 
----
+Por indicación del docente (no hay backend para esta evaluación), la app trabaja con **SQLite local mediante Room**: todos los datos de productos, movimientos y usuarios se guardan en el equipo (archivo `cappucare_local.db`), sobreviven al cierre de la app y funcionan sin conexión. El CRUD completo (crear, leer, actualizar y eliminar) se hace contra esta base. Internet solo se usa para la API externa de indicadores; si no hay conexión, únicamente esa tarjeta muestra el error y el resto de la app sigue funcionando.
+
+## Endpoints usados
+
+| Tipo | Método y URL | Uso en la app | Dónde |
+|---|---|---|---|
+| API externa (pública) | `GET https://mindicador.cl/api` | Indicadores del día: se muestran dólar, euro, UF y UTM en la tarjeta "Indicadores del día" del Panel | `data/remote/ApiService.kt`, `RetrofitInstance.kt`, `data/repository/IndicadoresRepository.kt`, `viewmodel/IndicadoresViewModel.kt`, `ui/components/TarjetaIndicadores.kt` |
+| Microservicio propio | — | No aplica: por indicación del docente se mantiene la versión con SQLite local (Room) | `data/repository/FuenteLocal.kt` |
 
 ## Perfiles y usuarios de prueba
 
@@ -34,20 +43,19 @@ Se cargan una sola vez al crear la base: 2 usuarios, 8 productos (P1 a P8, códi
 
 ## Requerimientos funcionales
 
-La columna "Estado" describe el modo local. En modo API, cada RF pasa por el servidor (tabla de endpoints en `backend/docs/API.md`).
-
 | Código | Requerimiento | Estado | Dónde |
 |---|---|---|---|
 | RF-00 | Inicio de sesión del personal (campos obligatorios, credenciales, mensaje genérico, cerrar sesión, recordar el último usuario con DataStore) | Implementado | `LoginScreen`, `CappucareViewModel.login()/logout()`, `Validaciones.validarLogin()`, `Seguridad`, `PreferenciasSesion` |
-| RF-01 | Ingresar y editar un producto (código, nombre, descripción, categoría, unidad, nivel mínimo, ubicación) con validación por campo y código único | Implementado | `ProductoFormScreen`, `Validaciones.validarProducto()`, `FuenteLocal.guardarProducto()` (modo local) |
+| RF-01 | Ingresar y editar un producto (código, nombre, descripción, categoría, unidad, nivel mínimo, ubicación) con validación por campo y código único | Implementado | `ProductoFormScreen`, `Validaciones.validarProducto()`, `FuenteLocal.guardarProducto()` |
 | RF-02 | Clasificar y filtrar productos por categoría | Implementado | `ProductosScreen` (selector de categoría), `ReglasInventario.filtrarProductos()` |
 | RF-03 | Actualizar el estado de un producto (confirmación antes de "Dado de baja"; el estado debe ser coherente con la cantidad) | Implementado | `ProductoDetalleScreen`, `ReglasInventario.validarCambioEstado()`, `CappucareViewModel.cambiarEstado()` |
-| RF-04 | Registrar un ingreso (recepción de mercadería) con cantidad y fecha | Implementado | `RegistrarMovimientoScreen`, `Validaciones.validarMovimiento()`, `FuenteLocal.registrarMovimiento()` (modo local) |
+| RF-04 | Registrar un ingreso (recepción de mercadería) con cantidad y fecha | Implementado | `RegistrarMovimientoScreen`, `Validaciones.validarMovimiento()`, `FuenteLocal.registrarMovimiento()` |
 | RF-05 | Registrar una salida (incluidas las ventas) con cantidad, motivo y fecha | Implementado | `RegistrarMovimientoScreen` (motivo con chips), `Validaciones.validarMovimiento()` |
 | RF-06 | Registrar el responsable (nombre y perfil) de cada movimiento, tomado de la sesión | Implementado | `CappucareViewModel.registrarMovimiento()`, `Movimiento.responsable/responsablePerfil`, `HistorialMovimientosScreen` |
-| RF-07 | Actualizar automáticamente la cantidad disponible (y pasar a Agotado / Disponible al llegar a 0 o reponer) | Implementado | `ReglasInventario.aplicarMovimiento()`, transacción en `FuenteLocal.registrarMovimiento()` (modo local) |
+| RF-07 | Actualizar automáticamente la cantidad disponible (y pasar a Agotado / Disponible al llegar a 0 o reponer) | Implementado | `ReglasInventario.aplicarMovimiento()`, transacción en `FuenteLocal.registrarMovimiento()` |
 | RF-08 | Consultar la disponibilidad de cualquier producto: búsqueda por nombre o código mientras se escribe, o escaneando su QR | Implementado | `ProductosScreen`, `ProductoDetalleScreen`, `BotonEscanearCodigo`, `ReglasInventario.buscarPorCodigo()` |
 | RF-09 | Identificar productos bajo su nivel mínimo (alertas, contador del Panel, marca en la lista, aviso en el detalle) | Implementado | `ReglaReposicion`, `ReposicionScreen`, `PanelScreen`, `ProductosScreen`, `ProductoDetalleScreen` |
+| CRUD | Eliminar un producto **sin movimientos** (por ejemplo, uno creado por error), con confirmación y solo para el Personal encargado. Si tiene historial se da de baja (RN-06) | Implementado | `ProductoDetalleScreen`, `CappucareViewModel.eliminarProducto()`, `FuenteLocal.eliminarProducto()`, `ProductoDao.eliminarPorId()` |
 | RF-10 | Historial comprensible por producto o general, del más reciente al más antiguo, con saldo, resumen y filtro por tipo; exportable a CSV | Implementado | `ReglasHistorial`, `HistorialMovimientosScreen` |
 
 ### Reglas de negocio
@@ -61,7 +69,7 @@ La columna "Estado" describe el modo local. En modo API, cada RF pasa por el ser
 | RN-05 | Todo movimiento tiene responsable, fecha y hora | Los asigna el ViewModel/repositorio; no se escriben a mano |
 | RN-06 | Los movimientos no se editan ni se eliminan | El DAO de movimientos solo tiene `@Insert` y consultas; la pantalla es de solo lectura |
 | RN-07 | "Bajo el mínimo" = disponible **menor estricto** que el mínimo, sin los dados de baja | Una sola implementación (`ReglaReposicion.estaBajoMinimo`) para todas las pantallas |
-| RN-08 | Permisos según el perfil | `Perfil.puedeEditarCatalogo`; se ocultan las acciones y el ViewModel lo vuelve a verificar ("No tienes permiso para realizar esta acción.") |
+| RN-08 | Permisos según el perfil | `Perfil.puedeEditarCatalogo`; crear, editar, cambiar estado y eliminar solo para el encargado; se ocultan las acciones y el ViewModel lo vuelve a verificar ("No tienes permiso para realizar esta acción.") |
 
 ### Requisitos no funcionales y restricciones
 
@@ -96,36 +104,36 @@ La columna "Estado" describe el modo local. En modo API, cada RF pasa por el ser
 ## Arquitectura
 
 ```
-Pantalla (Compose) → CappucareViewModel → SelectorFuente ─┬→ FuenteLocal ────→ Room "cappucare_local.db"        MODO LOCAL
-      ↑ collectAsState()     StateFlow       (modo vigente)    └→ FuenteServidor → CappucareRepository ─┬→ DAO → Room "cappucare.db" (copia)
-                                  │                                                                    └→ FuenteRemota → ApiService (Retrofit/OkHttp) → API   MODO SERVIDOR
-                                  └── reglas/ (Kotlin puro, probadas con JUnit; las usan ambos modos)
+Pantalla (Compose) → CappucareViewModel → FuenteDatos (repositorio) → FuenteLocal → AlmacenRoom → DAO → Room "cappucare_local.db"
+      ↑ collectAsState()     StateFlow                                       └── reglas/ (Kotlin puro, probadas con JUnit)
+
+Tarjeta del Panel → IndicadoresViewModel → IndicadoresRepository → ApiService (Retrofit + Gson) → https://mindicador.cl/api
 ```
 
-En modo servidor la **API es la fuente de verdad** y Room es una **copia local**: las pantallas siguen observando Room; el repositorio la renueva con lo que responde el servidor, y toda escritura va primero al servidor.
+La API externa tiene su propio ViewModel y repositorio: no se mezcla con los datos del inventario.
 
 Paquete base `com.cappucare.app`:
 
 | Paquete | Contenido |
 |---|---|
-| `model/` | `Producto`, `Movimiento`, `Usuario`, `Perfil`, enums y clases de errores de formulario |
-| `reglas/` | Reglas de negocio y validaciones en Kotlin puro: `Validaciones`, `ReglasInventario`, `ReglaReposicion`, `ReglasHistorial`, `Seguridad`, `UrlServidor` (EA3, con `TODO`) |
-| `data/` | `MockData` (datos ficticios de ejemplo) y `ModoOperacion` (modo local / servidor vigente, en memoria) |
-| `data/local/` | Room: `Entidades`, `Daos`, `AlmacenLocal`/`AlmacenRoom` (base del modo local), `AppDatabase` (versión 1, carga inicial; dos archivos: servidor y local), `Mapeos`; DataStore: `PreferenciasSesion`, `PreferenciasServidor`, `PreferenciasModo` |
-| `data/remote/` | Capa remota (EA3): `Dtos` y `ApiService` (resueltos: son el contrato con el servidor), `ApiResult`, `SesionRemota`, `ErroresServidor` (resueltos) y las clases con `TODO`: `InterceptorToken`, `RetrofitInstance`, `ManejoErrores`, `MapeadoresRemotos`, `FuenteRemota`, `PruebaServidor` |
-| `data/repository/` | `FuenteDatos` (interfaz única que usa el ViewModel), `FuenteLocal` (modo local: reglas de negocio sobre Room, transacción movimiento + stock), `FuenteServidor` + `CappucareRepository` (modo servidor: métodos `...Remoto` y `sincronizar`, EA3, con `TODO`) y `SelectorFuente` (elige según el modo vigente) |
-| `viewmodel/` | `CappucareViewModel`: estado con StateFlow, validación y mensajes al usuario |
+| `model/` | `Producto`, `Movimiento`, `Usuario`, `Perfil`, `Indicador`, enums y clases de errores de formulario |
+| `reglas/` | Reglas de negocio y validaciones en Kotlin puro: `Validaciones`, `ReglasInventario`, `ReglaReposicion`, `ReglasHistorial`, `Seguridad`, `FormatoIndicadores` |
+| `data/` | `MockData` (datos ficticios de ejemplo) |
+| `data/local/` | Room: `Entidades`, `Daos`, `AppDatabase` (versión 1, carga inicial), `AlmacenLocal`/`AlmacenRoom`, `Mapeos`; DataStore: `PreferenciasSesion` (último usuario) |
+| `data/remote/` | API externa: `ApiService`, `RetrofitInstance`, `IndicadoresDto`; `ApiResult` (resultado de las operaciones) |
+| `data/repository/` | `FuenteDatos` (interfaz que usa el ViewModel), `FuenteLocal` (reglas de negocio sobre Room, transacción movimiento + stock), `IndicadoresRepository` (API externa) |
+| `viewmodel/` | `CappucareViewModel` (estado con StateFlow, validación y mensajes) e `IndicadoresViewModel` (Cargando / Éxito / Error) |
 | `navigation/` | Rutas, NavHost con transiciones animadas, Snackbar global y guardia de sesión |
 | `notificacion/` | Notificación de stock mínimo |
-| `ui/components/`, `ui/screen/`, `ui/theme/` | Componentes reutilizables, pantallas por módulo (`productos/`, `movimientos/`, `reposicion/`) y tema Material 3 |
+| `ui/components/`, `ui/screen/`, `ui/theme/` | Componentes reutilizables (incluida `TarjetaIndicadores`), pantallas por módulo y tema Material 3 |
 
-Hay dos archivos de base con las mismas tablas y la misma carga inicial: `cappucare_local.db` (modo local) y `cappucare.db` (copia del servidor). Tablas: `usuarios` (índice único en `usuario`), `productos` (índice único en `codigo`) y `movimientos` (clave foránea a `productos`).
+Tablas: `usuarios` (índice único en `usuario`), `productos` (índice único en `codigo`) y `movimientos` (clave foránea a `productos` con RESTRICT: no se puede borrar un producto con historial).
 
 Flujo de pantallas:
 
 ```
-LOGIN ──(login OK)──> PANEL
-PANEL ──> PRODUCTOS ──> DETALLE ──> FORMULARIO (editar)
+LOGIN ──(login OK)──> PANEL (con la tarjeta de indicadores de la API externa)
+PANEL ──> PRODUCTOS ──> DETALLE ──> FORMULARIO (editar) | ELIMINAR (sin movimientos)
                     │           ├─> REGISTRAR MOVIMIENTO
                     │           └─> HISTORIAL (de ese producto)
                     └─> FORMULARIO (nuevo, botón +)
@@ -139,121 +147,91 @@ Cerrar sesión ──> LOGIN
 
 1. Android Studio (Koala o superior) con **JDK 17 o 21** como Gradle JVM.
 2. **File > Open…** y seleccionar la carpeta que contiene `settings.gradle.kts`. Esperar el Gradle Sync (la primera vez necesita internet).
-3. Ejecutar ▶ **Run 'app'** en un emulador o teléfono con Android 7.0 (API 24) o superior.
-4. Ingresar con alguno de los usuarios de prueba (modo local: `USAR_API=false`). La franja superior indica "MODO LOCAL".
+3. Ejecutar ▶ **Run 'app'** en un emulador o dispositivo con Android 7.0 (API 24) o superior.
+4. Ingresar con alguno de los usuarios de prueba. Para la tarjeta de indicadores el equipo necesita internet.
 
 Si Android Studio sugiere actualizar Gradle o el Android Gradle Plugin, **no aceptar**: las versiones están fijadas (Kotlin 2.0.0, KSP 2.0.0-1.0.24, AGP 8.5.2, Gradle 8.7, Room 2.6.1, Compose BOM 2024.09.00).
 
-Para probar la cámara usar `docs/qr/hoja_QR_productos.png` (o los PNG individuales) en pantalla. En un emulador, configurar la cámara virtual para leer una imagen.
+"Restablecer datos de ejemplo" (en el Login, con confirmación) vuelve a los 8 productos y 11 movimientos de ejemplo. Para probar la cámara usar `docs/qr/hoja_QR_productos.png` (o los PNG individuales) en pantalla.
 
-Si cambia el esquema de Room durante el desarrollo: subir `version` en `AppDatabase` y agregar la migración, o desinstalar la app del dispositivo.
+## Pruebas unitarias y cobertura
 
-## Modo local y modo servidor
-
-La app tiene dos modos de operación y se cambia **en cualquier momento, sin reiniciar**, desde **Login > Servidor** con el interruptor **"Modo local (sin servidor)"**. La elección queda guardada en el equipo (DataStore, preferencia `modo_local`).
-
-> **`USAR_API` solo define el modo inicial** (`false` = local, `true` = servidor) mientras nadie haya elegido otro en la app. Después manda la preferencia guardada.
-
-| Modo | Datos | Para qué sirve |
-|---|---|---|
-| **Local** (inicial con `USAR_API=false`) | Solo Room, en `cappucare_local.db`, sin red | Funciona completo sin servidor; **respaldo** para demostrar la app si el servicio no está disponible |
-| **Servidor** (inicial con `USAR_API=true`) | La API es la fuente de verdad (lo que implementas en los `TODO(E3-n)`); Room (`cappucare.db`) es su copia | Es el modo que se **demuestra en la defensa** |
-
-Cómo funciona:
-
-- Una única interfaz, `FuenteDatos`, es la que usa el ViewModel. `SelectorFuente` consulta el modo vigente (`ModoOperacion`) **en cada operación** y delega en `FuenteLocal` (modo local) o en `FuenteServidor` (adapta `CappucareRepository`, donde están tus `TODO`). Los flujos de productos e historial también cambian de origen al cambiar el modo.
-- `FuenteLocal` **no duplica reglas**: usa las mismas funciones puras de `reglas/` (`Validaciones`, `ReglasInventario`, `Seguridad`). Todos los RF funcionan con escritura. Sus errores usan el mismo tipo y campo que los del servidor (código repetido = `CONFLICTO` en `codigo`; salida mayor al stock = `REGLA_DE_NEGOCIO` en `cantidad`).
-- **Login local:** busca el usuario en Room y compara el SHA-256 con la misma sal que usa el servidor. En modo servidor el login es `POST /auth/login` (E3-7).
-- **Indicador:** una franja en la parte superior de todas las pantallas dice **"MODO LOCAL"** o **"MODO SERVIDOR"**.
-- Si **Probar conexión** falla, el diálogo ofrece **"Usar modo local"**; en modo local se muestra **"Restablecer datos locales"** (vuelve a los 8 productos y 11 movimientos de ejemplo).
-- **Los datos de los dos modos son independientes:** lo creado en modo local **no se envía al servidor ni se sincroniza** al volver al modo servidor (y viceversa). Al cambiar de modo se cierra la sesión.
-- Mientras no hayas resuelto los `TODO`, **el interruptor sigue funcionando** (es independiente), pero activar el modo servidor detiene la app en el primer `TODO(...)`. En el diálogo, "Probar conexión" y "Guardar" también dependen de los `TODO(E3-8)`.
-
----
-
-## Experiencia 3: integración con la API
-
-### Qué viene resuelto y qué debes completar
-
-Vienen resueltos los DTO (`data/remote/Dtos.kt`), `ApiService` con todas las rutas, `SesionRemota`, `FabricaApi`, el diálogo "Servidor", los DAO de la copia local, la integración en `CappucareViewModel` y las pantallas. Debes completar los `TODO(E3-n)`; cada uno indica **qué hacer, en qué archivo y cómo se comprueba**:
-
-| TODO | Archivo | Qué se construye |
-|---|---|---|
-| E3-1 | `data/remote/InterceptorToken.kt` | Encabezado `Authorization: Bearer` en cada petición protegida |
-| E3-2 | `data/remote/RetrofitInstance.kt` | `OkHttpClient` (timeouts, interceptor, registro HTTP en debug) y `Retrofit` con Gson |
-| E3-3 | `data/remote/ManejoErrores.kt` | Excepciones y códigos HTTP a `ApiResult` con mensajes en español |
-| E3-4 | `data/remote/MapeadoresRemotos.kt` | DTO a modelo y modelo a cuerpo de solicitud |
-| E3-5 | `data/remote/FuenteRemota.kt` | Fuente de datos remota (única clase que llama a `ApiService`) |
-| E3-6a–d | `data/repository/CappucareRepository.kt` | API como fuente de verdad + Room como copia local: sincronizar, crear/editar producto, cambiar estado, registrar movimiento |
-| E3-7a–b | `data/repository/CappucareRepository.kt` | Login contra `/auth/login` (con respaldo sin conexión) y cierre de sesión |
-| E3-8a–c | `reglas/UrlServidor.kt`, `data/remote/PruebaServidor.kt`, `data/local/PreferenciasServidor.kt` | Dirección del servidor: validación, "Probar conexión" a `/health` y persistencia |
-| E3-9 a E3-12 | `src/test/…/remote`, `src/test/…/repository`, `src/androidTest/…` | Pruebas de la capa remota, de mapeadores y validación de URL, del repositorio y de la interfaz (Compose) |
-
-Para ver todos los pendientes: en Android Studio, **View > Tool Windows > TODO** (o buscar `TODO(E3`).
-
-### Conexión con el servidor
-
-1. Levantar el servidor (carpeta `backend/` entregada aparte): `npm install && npm start` (Node 20 o superior). Responde en `http://localhost:3000/health`.
-2. Poner `USAR_API=true` en `gradle.properties` y sincronizar Gradle (la app parte en modo servidor), o dejar `false` y desactivar "Modo local" en **Login > Servidor**.
-3. Elegir la dirección según dónde corra la app:
-
-| App en… | Dirección |
-|---|---|
-| Emulador de Android Studio | `http://10.0.2.2:3000/` (valor por defecto de `API_BASE_URL`) |
-| Teléfono en la misma red Wi-Fi | `http://IP-del-PC:3000/` (por ejemplo `http://192.168.1.20:3000/`) |
-| Teléfono por Internet (Port Forwarding de VS Code, visibilidad **Pública**) | `https://…` que entrega VS Code |
-
-La dirección inicial sale de `API_BASE_URL` (`gradle.properties`) y se puede cambiar **sin recompilar** desde **Login > Servidor** (valida la dirección, permite "Probar conexión" y la guarda en el equipo).
-
-Solución de problemas: texto plano (`http`) solo se acepta hacia el emulador, `localhost` y redes locales; para Internet usa `https`. Si un teléfono no llega al PC, revisa el firewall del PC (puerto 3000) y que ambos estén en la misma red. Con Port Forwarding en visibilidad privada, VS Code devuelve una página HTML de acceso en lugar de JSON: cambia la visibilidad a Pública.
-
-### Usuarios y datos
-
-Los mismos usuarios de prueba y los mismos 8 productos de ejemplo existen en el servidor (`backend/data/seed.json`). `npm run reset` en `backend/` restaura los datos del servidor.
-
-## Cómo correr las pruebas
-
-**Pruebas de reglas (ya entregadas)** en `app/src/test/java/com/cappucare/app/reglas/`: validaciones, cantidad automática, estados, búsqueda, historial y CSV, alertas de reposición, seguridad e integridad de los datos de ejemplo (80 pruebas, JUnit 4). Funcionan sin servidor.
-
-**Pruebas del modo local (ya entregadas, activas)**: `src/test/…/modo/ModoOperacionTest.kt`, `src/test/…/repository/FuenteLocalTest.kt` (login con hash, escrituras y reglas de negocio con sus errores) y `src/test/…/repository/SelectorFuenteTest.kt` (el selector elige la fuente según el modo, cambio de modo en caliente e independencia de los datos). Usan una base en memoria y no necesitan servidor ni emulador.
-
-**Pruebas de la Experiencia 3 (por completar)**, con `@Ignore("E3: completar")` y la lista de casos en el comentario de cada archivo (mínimo 15 casos, incluyendo 400/401/403/404/409, sin red, tiempo agotado, cuerpo mal formado, mapeadores y copia local):
+Pruebas JVM (no necesitan emulador) en `app/src/test/java/com/cappucare/app/`, con **JUnit 4, MockK y kotlinx-coroutines-test**:
 
 | Archivo | Qué prueba |
 |---|---|
-| `src/test/…/remote/ApiServiceTest.kt` | La capa remota contra un servidor simulado (MockWebServer) |
-| `src/test/…/remote/ManejoErroresYMapeadoresTest.kt` | Errores, mapeadores y validación de la dirección (Kotlin puro) |
-| `src/test/…/repository/CappucareRepositoryRemotoTest.kt` | Repositorio con fuente remota falsa (MockK) y base falsa |
-| `src/androidTest/…/ui/LoginScreenTest.kt` | Interfaz Compose en emulador o teléfono (3 casos) |
+| `viewmodel/CappucareViewModelTest.kt` | El ViewModel real: login, permisos por perfil, crear/editar/cambiar estado/eliminar, movimientos y aviso de stock mínimo, historial y errores del repositorio (repositorio simulado con MockK o base en memoria) |
+| `viewmodel/IndicadoresViewModelTest.kt` | Estados Cargando / Éxito / Error de la API externa (sin internet, error HTTP, respuesta inválida, reintentar), con el repositorio simulado con MockK |
+| `repository/FuenteLocalTest.kt` | Repositorio sobre una base en memoria: login con hash, reglas de negocio, transacción, eliminar solo sin movimientos |
+| `repository/IndicadoresRepositoryTest.kt` | Que el repositorio llame a la API correcta y convierta el JSON al modelo (`ApiService` simulado con MockK) |
+| `reglas/*Test.kt` | Validaciones, cantidad automática, estados, búsqueda, historial y CSV, reposición, seguridad, datos de ejemplo y formato de los indicadores |
 
-- **Android Studio:** clic derecho en la carpeta `test` (o en un archivo) > **Run Tests**. Las de interfaz: clic derecho en `androidTest`.
-- **Terminal:** `./gradlew testDebugUnitTest` (JVM, sin emulador) y `./gradlew connectedDebugAndroidTest` (con emulador o teléfono). El reporte queda en `app/build/reports/tests/`.
+**Cómo ejecutarlas:**
 
-## Cómo generar el APK firmado
+- **Android Studio:** elegir la configuración **Pruebas unitarias** (arriba, junto al botón ▶) y ejecutarla. Corre la tarea Gradle `testDebugUnitTest` y, al terminar, genera automáticamente el reporte de cobertura.
+- **Terminal:** `.\gradlew reporteCobertura` (pruebas + cobertura). Si pide Java: `$env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"`.
+- **Informes:** pruebas en `app/build/reports/tests/testDebugUnitTest/index.html`; cobertura (JaCoCo) en `app/build/reports/jacoco/reporteCobertura/html/index.html`.
+- **Prueba de interfaz** (emulador o dispositivo): `app/src/androidTest/.../ui/LoginScreenTest.kt` (título, errores con campos vacíos y mensaje con clave incorrecta).
 
-El proyecto **no incluye ninguna llave ni credencial** (`keystore.properties.example` solo muestra los nombres de los datos de firma). El build `release` funciona sin firma (genera un APK sin firmar); si se definen los datos de firma, se firma automáticamente.
+### Resultados
 
-1. Crear una llave propia (una sola vez, exclusiva para esta entrega):
+**140 pruebas unitarias, 0 fallas (100 %):** 84 de reglas de negocio, 24 del repositorio y 32 de los ViewModel.
+
+![Resumen de las 140 pruebas unitarias](docs/capturas/pruebas_unitarias.png)
+
+**Cobertura de la lógica** (`viewmodel`, `data/repository` y `reglas`), medida con JaCoCo. Supera el 80 % exigido:
+
+| Paquete | Instrucciones | Ramas | Líneas |
+|---|---|---|---|
+| `viewmodel` | 91 % | 86 % | 98 % (162 de 165) |
+| `data/repository` | 91 % | 88 % | 95 % (118 de 124) |
+| `reglas` | 98 % | 91 % | 100 % (157 de 157) |
+| **Total** | **94 %** | **90 %** | **98 % (437 de 446)** |
+
+![Reporte de cobertura JaCoCo](docs/capturas/cobertura.png)
+
+La medición excluye las pantallas (Compose), la base Room y los modelos de datos porque no tienen lógica propia. Las pantallas se prueban con la prueba de interfaz de `androidTest`.
+
+## APK firmado
+
+| Archivo | Ubicación |
+|---|---|
+| APK firmado (release, versión 3.1) | [`app/release/app-release.apk`](app/release/app-release.apk) |
+| Llave de firma | [`firma/cappucare-release.jks`](firma/cappucare-release.jks) (alias `cappucare`) |
+| Bitácora de firma (certificado, huellas, fechas y pasos) | [`firma/BITACORA_FIRMA.md`](firma/BITACORA_FIRMA.md) |
+
+Las contraseñas de la llave **no** están en el repositorio.
+
+**Cómo se generó (Guía 16, asistente de Android Studio):**
+
+1. **Build > Generate Signed App Bundle or APK… > APK > Create new…**: se creó la llave `firma/cappucare-release.jks` con el alias `cappucare` (RSA 2048, válida por 25 años) y los datos del certificado (`CN=Nicolas Fuentes, OU=DSY1105-001V, O=Duoc UC, L=San Bernardo, C=CL`).
+2. Variante **release** > **Create**. El APK queda en `app/release/app-release.apk`.
+3. Esta versión de Android Studio ya no muestra las casillas V1/V2 y, como la app parte en Android 7.0 (`minSdk 24`), firma solo con V2. Para cumplir **V1 + V2**, se firmó el mismo APK con `apksigner`, que es la herramienta oficial del SDK:
    ```
-   keytool -genkeypair -v -keystore cappucare-release.jks -alias cappucare -keyalg RSA -keysize 2048 -validity 10000
+   apksigner sign --ks firma\cappucare-release.jks --ks-key-alias cappucare --v1-signing-enabled true --v2-signing-enabled true app\release\app-release.apk
    ```
-2. Definir los datos de firma en `~/.gradle/gradle.properties` (archivo personal, no el del proyecto) o como variables de entorno con los mismos nombres:
+4. Verificación de la firma (V1, V2 y V3 en `true`, firmado con el certificado propio):
    ```
-   CAPPUCARE_STORE_FILE=/ruta/a/cappucare-release.jks
-   CAPPUCARE_STORE_PASSWORD=<clave del almacén>
-   CAPPUCARE_KEY_ALIAS=cappucare
-   CAPPUCARE_KEY_PASSWORD=<clave de la llave>
+   apksigner verify --min-sdk-version 23 --verbose --print-certs app\release\app-release.apk
    ```
-3. Generar: **Build > Generate Signed App Bundle / APK…** en Android Studio, o `./gradlew assembleRelease`. El APK queda en `app/build/outputs/apk/release/`.
-4. Verificar la firma: `apksigner verify --print-certs app-release.apk` (el procedimiento completo, con firmas V1 y V2 y la bitácora, está en la Parte 6 del enunciado de la actividad).
 
-`.gitignore` excluye `local.properties`, `build/`, `.gradle/`, `.idea/` y `.kotlin/`. Para la evaluación, el `.jks` (llave exclusiva de esta entrega), el APK firmado y su configuración van en el repositorio; no reutilices esa llave en otra app. La minificación está desactivada (`isMinifyEnabled = false`).
+![Verificación del APK firmado con apksigner](docs/capturas/apk_firmado.png)
 
-Antes de generar el APK de la Experiencia 3, cambia `USAR_API=true` (modo inicial = servidor) y comprueba la app contra el servidor. En la defensa se demuestra el **modo servidor**; el modo local es solo un respaldo. El APK instalado usa la dirección de `API_BASE_URL` o la que guardes en **Login > Servidor**.
+La llave `.jks` y el APK firmado en el proyecto:
 
-## Puntos de extensión
+![Llave .jks y APK firmado en el proyecto](docs/capturas/jks_y_apk.png)
 
-- **Persistir y sincronizar movimientos sin conexión:** hoy, sin conexión, las escrituras se rechazan con un mensaje claro y las lecturas usan la copia local. Una cola de pendientes con un identificador de idempotencia (`idCliente`, que el servidor ya admite) permitiría registrar movimientos sin red y enviarlos después.
-- **Filtro por rango de fechas del historial (RF-10, opcional):** no está implementado; el servidor ya entrega la fecha de cada movimiento.
-- **Más pruebas:** las reglas están en Kotlin puro y se prueban sin emulador; el repositorio y el ViewModel pueden probarse con dobles (MockK).
-- **Identidad visual:** el logo (`res/drawable/logo_app.xml`) y los colores (`ui/theme/Theme.kt` y `res/values/colors.xml`) son provisionales hasta contar con el manual de marca de la organización.
+**Instalar el APK:** copiarlo al teléfono o tableta, abrirlo y permitir la instalación de apps de origen desconocido. También se puede usar `adb install app\release\app-release.apk`.
+
+## Control de versiones
+
+Repositorio en GitHub con una rama por cada cambio y merge a `main` (`git merge --no-ff`, para que cada cambio quede visible en el historial). El primer commit es la plantilla de la Experiencia 3 entregada por el docente, sin cambios.
+
+| Rama | Cambio |
+|---|---|
+| `main` | Plantilla base de la Experiencia 3 y los merges de cada rama |
+| `refactor/solo-modo-local` | Solo persistencia local (Room/SQLite), por indicación del docente |
+| `feature/eliminar-producto` | Eliminar productos sin movimientos (completa el CRUD) |
+| `feature/api-externa-indicadores` | API externa con Retrofit (mindicador.cl) en el Panel |
+| `prueba/viewmodel-cobertura` | Pruebas del ViewModel y de la API externa (MockK) y reporte de cobertura JaCoCo |
+| `documentacion/apk-firmado-readme` | APK firmado, llave `.jks`, bitácora de firma y este README con capturas |

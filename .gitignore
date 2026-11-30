@@ -12,5 +12,8 @@ captures/
 
 # Llave de evaluación: la pauta pide incluir el .jks, el APK firmado y su configuración en el repositorio
 local.properties
+# De la firma solo se suben el APK y la llave (.jks); estos archivos auxiliares no
+app/release/*.idsig
+app/release/baselineProfiles/
 
 *.log
